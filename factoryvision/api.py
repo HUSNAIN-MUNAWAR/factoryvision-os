@@ -3,12 +3,13 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 import json
 from fastapi import FastAPI,Depends,Header,HTTPException,UploadFile,File,Form,BackgroundTasks
+from fastapi.security import HTTPAuthorizationCredentials,HTTPBearer
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from .db import SessionLocal,init_db
 from .models import Site,ProductionLine,Camera,InferenceJob,Finding,ReviewDecision,RejectEvent,DriftAlert,VisionModel,ModelVersion,Batch,Report,AuditEvent,User,InspectionWorkflow,DatasetVersion,TrainingExperiment,Deployment
-from .security import verify_password,create_token
+from .security import verify_password,create_token,decode_token
 from .events import build_reject_event,publish_simulated
 from .config import settings
 from .jobs import execute_inference_job
@@ -20,11 +21,17 @@ async def lifespan(app: FastAPI):
     yield
 
 app=FastAPI(title='FactoryVision OS API',version='0.2.0',description='Industrial inspection control plane and quality operations API',lifespan=lifespan)
+bearer=HTTPBearer(auto_error=False)
 def get_db():
     db=SessionLocal()
     try: yield db
     finally: db.close()
-def tenant(x_tenant_id:str=Header(default='demo-manufacturing')): return x_tenant_id
+def tenant(x_tenant_id:str=Header(default='demo-manufacturing'),credentials:HTTPAuthorizationCredentials|None=Depends(bearer)):
+    if credentials is None: raise HTTPException(401,'bearer token required',headers={'WWW-Authenticate':'Bearer'})
+    try: claims=decode_token(credentials.credentials)
+    except (ValueError,KeyError,TypeError,UnicodeError): raise HTTPException(401,'invalid or expired bearer token',headers={'WWW-Authenticate':'Bearer'})
+    if claims.get('tenant_id') != x_tenant_id: raise HTTPException(403,'token tenant does not match request tenant')
+    return x_tenant_id
 class Login(BaseModel): email:str; password:str
 class SiteIn(BaseModel): name:str; location:str=''
 class LineIn(BaseModel): site_id:int; name:str
@@ -148,11 +155,20 @@ async def upload_video(file:UploadFile=File(...),batch_id:int|None=Form(default=
     suffix=Path(file.filename or '').suffix.lower()
     if suffix not in {'.mp4','.avi','.mov','.mkv'}: raise HTTPException(415,'unsupported video type')
     if batch_id is not None and not db.query(Batch).filter(Batch.id==batch_id,Batch.tenant_id==tid).first(): raise HTTPException(404,'batch not found in tenant')
-    data=await file.read(settings.upload_max_mb*1024*1024+1)
-    if len(data)>settings.upload_max_mb*1024*1024: raise HTTPException(413,'upload too large')
     upload_dir=settings.root/'artifacts'/'uploads'; upload_dir.mkdir(parents=True,exist_ok=True)
     safe=''.join(c for c in Path(file.filename or 'video.mp4').stem if c.isalnum() or c in '-_')[:80] or 'video'
-    target=upload_dir/f'{tid}_{safe}{suffix}'; target.write_bytes(data)
+    target=upload_dir/f'{tid}_{safe}{suffix}'
+    limit=settings.upload_max_mb*1024*1024
+    total=0
+    try:
+        with target.open('wb') as output:
+            while chunk:=await file.read(min(1024*1024,limit-total+1)):
+                total += len(chunk)
+                if total>limit: raise HTTPException(413,'upload too large')
+                output.write(chunk)
+    except HTTPException:
+        target.unlink(missing_ok=True)
+        raise
     job=InferenceJob(tenant_id=tid,batch_id=batch_id,status='queued',input_uri=str(target),output_uri='',metrics_json='{}'); db.add(job); db.commit(); db.refresh(job); return job
 
 @app.post('/jobs/{job_id}/run')

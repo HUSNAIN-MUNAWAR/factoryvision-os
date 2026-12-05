@@ -1,5 +1,7 @@
 # Security model
 
+Production startup fails closed when `SECRET_KEY` is a documented development value, shorter than 32 characters, or when the access-token lifetime exceeds one hour. Operational routes require a signed bearer token whose tenant claim matches `X-Tenant-ID`; the header alone is not an authorization credential.
+
 - PBKDF2-HMAC-SHA256 password hashing with per-password salt.
 - Signed, expiring bearer tokens for the demo; production deployments should terminate TLS and may integrate OIDC.
 - Tenant ID is applied to every operational query; tests cover cross-tenant rejection.

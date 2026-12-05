@@ -9,3 +9,13 @@ def test_health_and_tenant_isolation():
     c=TestClient(app); assert c.get('/health').status_code==200
     assert len(c.get('/sites',headers={'X-Tenant-ID':'a'}).json())==1
     assert c.post('/auth/token',json={'email':'a@x','password':'pw'}).status_code==200
+
+
+def test_operational_routes_require_tenant_bound_bearer_token():
+    c=TestClient(app)
+    token_response=c.post('/auth/token',json={'email':'a@x','password':'pw'})
+    assert token_response.status_code==200
+    token=token_response.json()['access_token']
+    assert c.get('/sites',headers={'X-Tenant-ID':'a'}).status_code==401
+    assert c.get('/sites',headers={'X-Tenant-ID':'b','Authorization':f'Bearer {token}'}).status_code==403
+    assert c.get('/sites',headers={'X-Tenant-ID':'a','Authorization':f'Bearer {token}'}).status_code==200

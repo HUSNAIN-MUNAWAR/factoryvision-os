@@ -26,7 +26,9 @@ services:
     build: {context: ., dockerfile: apps/api/Dockerfile}
     environment:
       DATABASE_URL: postgresql+psycopg://factoryvision:factoryvision@postgres:5432/factoryvision
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       SECRET_KEY: ${SECRET_KEY:-development-only-change-me}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-3600}
     ports: ["8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}

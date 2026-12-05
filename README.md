@@ -84,8 +84,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for six implementation-aligned 
 ## API examples
 
 ```bash
-curl http://localhost:8000/dashboard -H 'X-Tenant-ID: demo-manufacturing'
-curl http://localhost:8000/findings -H 'X-Tenant-ID: demo-manufacturing'
+TOKEN=$(curl -s http://localhost:8000/auth/token \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@factoryvision.local","password":"factoryvision"}' | jq -r .access_token)
+curl http://localhost:8000/dashboard -H 'X-Tenant-ID: demo-manufacturing' -H "Authorization: Bearer $TOKEN"
+curl http://localhost:8000/findings -H 'X-Tenant-ID: demo-manufacturing' -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Repository map
@@ -112,7 +115,7 @@ Install `.[edge]` to regenerate the ONNX model and execute the CPU benchmark und
 
 ## Security
 
-See [docs/SECURITY.md](docs/SECURITY.md). The demo uses salted PBKDF2 password hashes, expiring signed tokens, tenant-scoped queries, audit events and private-artifact paths. Plant actuation is simulated unless a reviewed integration is explicitly enabled.
+See [docs/SECURITY.md](docs/SECURITY.md). The demo uses salted PBKDF2 password hashes, expiring signed tokens, bearer authentication bound to tenant-scoped queries, audit events and private-artifact paths. Plant actuation is simulated unless a reviewed integration is explicitly enabled.
 
 ## License
 
