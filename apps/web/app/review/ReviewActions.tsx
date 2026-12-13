@@ -6,6 +6,7 @@ type Decision='pass'|'reject';
 
 export default function ReviewActions({findingId,currentDecision,reviewStatus}:{findingId:number;currentDecision:string;reviewStatus:string}){
   const [status,setStatus]=useState(reviewStatus);
+  const [decision,setDecision]=useState(currentDecision);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState<Decision|''>('');
   const completed=status !== 'pending';
@@ -21,6 +22,7 @@ export default function ReviewActions({findingId,currentDecision,reviewStatus}:{
       });
       const payload=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(typeof payload.error==='string'?payload.error:'Review could not be saved.');
+      setDecision(decision);
       setStatus('completed');
     }catch(caught){
       setError(caught instanceof Error?caught.message:'Review could not be saved.');
@@ -29,7 +31,7 @@ export default function ReviewActions({findingId,currentDecision,reviewStatus}:{
     }
   }
 
-  if(completed) return <div className="reviewActions"><span className="reviewComplete">REVIEWED · {currentDecision.toUpperCase()}</span></div>;
+  if(completed) return <div className="reviewActions"><span className="reviewComplete">REVIEWED · {decision.toUpperCase()}</span></div>;
 
   return <div className="reviewActions">
     <button type="button" onClick={()=>submit('pass')} disabled={busy!==''}>ACCEPT AS PASS</button>
