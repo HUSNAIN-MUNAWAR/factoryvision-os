@@ -1,0 +1,47 @@
+.inspectionVideo {
+  width: 100%;
+  min-height: 610px;
+  object-fit: contain;
+  background: #050708;
+}
+
+.videoNote {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--line);
+  background: rgba(9, 12, 13, .84);
+  color: var(--muted);
+  font: .72rem/1.4 monospace;
+}
+
+.reviewComplete { color: var(--signal); font: 700 .68rem monospace; }
+.reviewError { flex-basis: 100%; color: var(--danger); }
+
+@media (max-width: 850px) {
+  header {
+    height: auto;
+    min-height: 68px;
+    flex-wrap: wrap;
+    gap: .75rem 1rem;
+    padding-block: .8rem;
+  }
+
+  header nav {
+    display: flex;
+    flex-basis: 100%;
+    order: 3;
+    gap: 1rem;
+    overflow-x: auto;
+    padding-bottom: .2rem;
+    scrollbar-width: thin;
+  }
+
+  header nav a { white-space: nowrap; }
+  .inspectionVideo { min-height: 360px; }
+  .videoNote { position: static; margin: -3.5rem 1rem 1rem; }
+  .console aside { border-top: 1px solid var(--line); border-left: 0; }
+  .reviewActions { flex-wrap: wrap; }
+}
