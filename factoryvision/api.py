@@ -211,15 +211,15 @@ class DriftEvaluationIn(BaseModel):
 @app.get('/industrial-events/schema')
 def industrial_event_schema(): return IndustrialEvent.model_json_schema()
 
-@app.post('/integrations/opcua/simulate')
+@app.post('/integrations/opcua/simulate',dependencies=[Depends(tenant)])
 def simulate_opcua(event:IndustrialEvent): return OPCUASimulator().apply_event(event)
 
-@app.post('/mlops/release-gates/evaluate')
+@app.post('/mlops/release-gates/evaluate',dependencies=[Depends(tenant)])
 def evaluate_release_gates(data:GateEvaluationIn):
     engine=ReleaseGateEngine(); rows=engine.evaluate(data.metrics,data.requirements,data.evidence,set(data.waivers))
     return {'promotable':engine.promotable(rows),'results':[r.__dict__ for r in rows]}
 
-@app.post('/drift/evaluate')
+@app.post('/drift/evaluate',dependencies=[Depends(tenant)])
 def evaluate_drift(data:DriftEvaluationIn): return summarize_drift(data.reference,data.current)
 
 @app.get('/operational-readiness')

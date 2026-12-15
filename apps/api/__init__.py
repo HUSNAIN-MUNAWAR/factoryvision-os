@@ -1,0 +1,1 @@
+"""FactoryVision API application package."""
