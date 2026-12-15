@@ -78,6 +78,7 @@ def findings(tid:str=Depends(tenant),db:Session=Depends(get_db)): return db.quer
 def review(finding_id:int,data:ReviewIn,tid:str=Depends(tenant),db:Session=Depends(get_db)):
     f=db.query(Finding).filter(Finding.id==finding_id,Finding.tenant_id==tid).first()
     if not f: raise HTTPException(404,'finding not found')
+    if f.review_status != 'pending': raise HTTPException(409,'finding review is already completed')
     f.review_status='completed'; f.decision=data.decision; r=ReviewDecision(tenant_id=tid,finding_id=f.id,reviewer=data.reviewer,decision=data.decision,notes=data.notes); db.add(r)
     if data.decision=='reject':
         batch=db.query(Batch).join(InferenceJob,Batch.id==InferenceJob.batch_id).filter(InferenceJob.id==f.job_id).first(); payload=build_reject_event(f.track_id,batch.code if batch else 'unknown',f.confidence); sent=publish_simulated('mqtt',payload); db.add(RejectEvent(tenant_id=tid,finding_id=f.id,protocol='mqtt',payload_json=json.dumps(sent),acknowledged=True))
